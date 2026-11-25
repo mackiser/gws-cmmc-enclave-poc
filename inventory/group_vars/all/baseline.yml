@@ -56,3 +56,38 @@ baseline:
         choices:
           - CUI Basic
           - CUI Specified
+
+  # CUI DLP rule on the enclave OU: when a Drive file carrying CUI markings is shared, apply the
+  # CUI label and disable download/print/copy for every collaborator.
+  # [CMMC-IG p21 AC.L2-3.1.3 "DLP for Drive", "Apply classification labels to Drive files
+  # automatically with DLP rules"]; [Google: knowledge.workspace.google.com/admin/security/
+  # dlp-disable-download-print-copy]. Keys follow the Policy API rule.dlp setting
+  # (docs.cloud.google.com/identity/docs/concepts/supported-policy-api-settings).
+  # Going live: build one rule like this in the console, export it with
+  # `gam info policies <policies/ID> formatjson`, and correct the (verify) parts to match.
+  dlp_rule:
+    displayName: CUI - label and restrict
+    description: Files with CUI markings get the CUI label; download, print and copy disabled.
+    triggers:
+      - google.workspace.drive.file.v1.share  # Drive files; from Google's create example
+    condition:
+      # CUI banner markings (32 CFR 2002.20). contains() is in Google's docs;
+      # (verify) contains_word() and whether matching is case-sensitive.
+      contentCondition: >-
+        all_content.contains('CONTROLLED UNCLASSIFIED INFORMATION')
+        || all_content.contains('CUI//')
+        || all_content.contains_word('CUI')
+    action:
+      driveAction:
+        # (verify) nesting: docs give only the parameter "restrict_copy_print_download.scope"
+        restrictCopyPrintDownload:
+          scope: ALL_COLLABORATORS
+        # (verify) Drive shape is undocumented; this mirrors Gmail's apply_labels.label_delta.
+        # Applies the label only: the file owner sets Designation (Basic vs Specified).
+        # dlp_cui_label_id is set at runtime by the dlp role from the live CUI label.
+        applyLabels:
+          labelDelta:
+            - labelId: "{{ dlp_cui_label_id }}"
+    # Real tenant testing: start INACTIVE or with driveAction.auditOnly. DLP rescans existing
+    # files and changes can take hours to apply.
+    state: ACTIVE

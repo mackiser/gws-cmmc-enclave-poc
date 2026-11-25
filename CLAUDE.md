@@ -129,6 +129,14 @@ The end state is three pieces: a versioned **Ansible collection** (roles plus ba
    **Answered from public docs (2026-11-24):**
    - Chrome policy: GAM7 covers it. `gam show chromepolicies ou <OU> [filter ...] formatjson` reads, `gam update chromepolicy <Schema> (<field> <value>|json <JSON>) ou <OU>` writes, and `gam show chromeschemas filter <kw> formatjson` lists schemas.
    - DLP: GAM7 ≥ 7.46.00 has `gam create policy json <JSON>` / `gam update policy json <JSON>` and `gam info policies <name> formatjson`. It is generic JSON with `type: settings/rule.dlp`. The wiki suggests building a template rule in the console and exporting it, and gives no rule.dlp JSON example.
+     - GAM source (7.52.5): `show policies filter "setting.type.matches('rule.dlp')" formatjson` prints the full Policy resource, one per line. `create`/`update policy json <JSON> ou <OU>` sets `policyQuery` from `ou`, and `update` patches the policy named in the JSON.
+     - Confirmed by Google's docs: the trigger `google.workspace.drive.file.v1.share`; `condition.contentCondition` as a CEL string with `all_content.contains()`; the action keys `driveAction.{blockAccess, warnUser, auditOnly, restrictCopyPrintDownload, applyLabels}`; `state` ACTIVE/INACTIVE.
+     - *(verify)* on the first real tenant, by exporting a console-built rule:
+       - how `restrictCopyPrintDownload.scope` nests
+       - the Drive `applyLabels` shape (the baseline copies Gmail's `labelDelta`/`labelId`) and whether `labelId` is the bare ID
+       - `contains_word()` and case-sensitivity
+       - whether two driveActions can be combined in one rule
+       - whether the server adds defaults that would show up as permanent drift
    - Drive Labels admin create/publish: **not in GAM7**, so it needs `scripts/`. Use `labels.create` (`labelType: ADMIN`, `useAdminAccess=true`; a new label starts as `UNPUBLISHED_DRAFT`), then `labels.publish`. The admin needs the "Manage Classification Labels" privilege.
    - Policy API create/patch/delete covers rules and detectors only. Quota is 1 QPS per project and per customer, and can't be raised.
 2. Can a DASA call the Policy API, or does it need a super admin user via domain-wide delegation?

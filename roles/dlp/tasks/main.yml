@@ -1,0 +1,82 @@
+---
+# Runs after `labels`: the rule references the published CUI label by ID.
+# The rule is found by displayName and compared on the keys the baseline sets, so server-added
+# fields (createTime, ruleTypeMetadata, ...) never count as drift.
+
+- name: Read the CUI label the rule applies
+  ansible.builtin.command:
+    argv: "{{ drive_labels_cmd + ['show', '--title', cmmc.cui_label.title] }}"
+  register: dlp_label_read
+  changed_when: false
+  check_mode: false
+
+# Under --check on a fresh tenant the label doesn't exist yet, so a placeholder stands in.
+- name: Resolve the CUI label ID for the rule's applyLabels action
+  ansible.builtin.set_fact:
+    dlp_cui_label_id: >-
+      {{ (dlp_label_read.stdout | from_json).name | replace('labels/', '')
+         if (dlp_label_read.stdout | from_json) else 'PENDING-CUI-LABEL' }}
+
+- name: Never write a rule that points at a missing label
+  ansible.builtin.assert:
+    that: dlp_cui_label_id != 'PENDING-CUI-LABEL'
+    fail_msg: CUI label not found; the labels role must create and publish it first.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Read live DLP rules
+  ansible.builtin.command:
+    argv: "{{ gam_cmd + ['show', 'policies', 'filter', \"setting.type.matches('rule.dlp')\", 'formatjson'] }}"
+  register: dlp_read
+  changed_when: false
+  check_mode: false
+
+- name: Find the CUI DLP rule by name
+  ansible.builtin.set_fact:
+    dlp_current: >-
+      {{ dlp_read.stdout_lines | select('match', '^\{') | map('from_json')
+         | selectattr('setting.value.displayName', 'eq', cmmc.dlp_rule.displayName) | list }}
+
+- name: Compare the CUI DLP rule with the baseline
+  ansible.builtin.set_fact:
+    dlp_action: >-
+      {%- if dlp_current | length > 1 -%} duplicate
+      {%- elif not dlp_current -%} create
+      {%- else -%}
+      {%-   set ns = namespace(differs=false) -%}
+      {%-   for key, want in cmmc.dlp_rule.items() if dlp_current[0].setting.value.get(key) != want -%}
+      {%-     set ns.differs = true -%}
+      {%-   endfor -%}
+      {{- 'update' if ns.differs else 'none' -}}
+      {%- endif -%}
+
+- name: Stop on duplicate rule names
+  ansible.builtin.fail:
+    msg: "{{ dlp_current | length }} DLP rules are named '{{ cmmc.dlp_rule.displayName }}'; delete the extras by hand."
+  when: dlp_action == 'duplicate'
+
+- name: Report CUI DLP rule drift
+  ansible.builtin.debug:
+    msg:
+      action: "{{ dlp_action }}"
+      have: "{{ dlp_current[0].setting.value | default('none') }}"
+      want: "{{ cmmc.dlp_rule }}"
+  changed_when: dlp_action != 'none'
+
+- name: Create the CUI DLP rule
+  ansible.builtin.command:
+    argv: "{{ gam_cmd + ['create', 'policy', 'json',
+                         {'setting': {'type': 'settings/rule.dlp', 'value': cmmc.dlp_rule}} | to_json,
+                         'ou', dlp_ou] }}"
+  when: dlp_action == 'create'
+  changed_when: true
+
+# GAM patches the policy named in the JSON; policyQuery comes from `ou` (immutable, same OU).
+- name: Update the CUI DLP rule
+  ansible.builtin.command:
+    argv: "{{ gam_cmd + ['update', 'policy', 'json',
+                         {'name': dlp_current[0].name,
+                          'setting': {'type': 'settings/rule.dlp', 'value': cmmc.dlp_rule}} | to_json,
+                         'ou', dlp_ou] }}"
+  when: dlp_action == 'update'
+  changed_when: true

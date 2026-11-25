@@ -6,4 +6,5 @@
     - preflight
     - chrome_policy
     - labels
-    # M3 dlp -> M4 gui_checklist
+    - dlp
+    # M4 gui_checklist
