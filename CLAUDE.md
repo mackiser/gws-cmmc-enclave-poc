@@ -34,6 +34,8 @@ One repo, one tenant, six demo steps:
 - **Simulated tenant (no real tenant yet, as of 2026-11-24):** roles call GAM through the `gam_cmd` variable. `testtenant` sets it to `scripts/fakegam.py` in `inventory/hosts.yml`.
   - fakegam implements only the GAM commands the roles use, with GAM7's real syntax and output, copied from the gam7 7.52.5 source. State lives in `mock_tenant/state.json`, which is gitignored.
   - Each new GAM command a role needs must be added to fakegam, with a selftest assert, so it mirrors real GAM.
+  - `scripts/drive_labels.py` creates and publishes the CUI label, which GAM7 can't do. It's called through `drive_labels_cmd`. `testtenant` passes `--state mock_tenant/labels.json`, which stores API-shaped label resources, so the real code path that normalizes responses still runs.
+  - Its API calls follow the drivelabels.v2 discovery document bundled with google-api-python-client. Real auth: `GOOGLE_APPLICATION_CREDENTIALS` and `GWS_ADMIN_SUBJECT`.
   - Going live means deleting the `gam_cmd` line and verifying the *(verify)* schema names.
 - **Where things run:** edit on Windows (`D:\Projects\gws-cmmc-enclave`) and run on the Docker VM.
   - Run `sh scripts/sync-vm.sh` to mirror the working tree, committed or not, to `docker:/opt/docker/gws-cmmc-enclave-poc`. It keeps the VM's `mock_tenant/` and `evidence/`.

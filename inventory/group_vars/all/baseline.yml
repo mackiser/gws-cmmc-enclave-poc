@@ -43,3 +43,16 @@ baseline:
     # (verify) schema and field are a best guess from Chrome's PrintingEnabled policy.
     chrome.users.PrintingEnabled:
       printingEnabled: false
+
+  # CUI classification label: created as a draft, then published. M3's DLP rule applies it.
+  # [CMMC-IG p21 AC.L2-3.1.3 "Apply classification labels to Drive files automatically with
+  # DLP rules"]. Choices: [PoC scope] the two CUI types defined in 32 CFR 2002.4.
+  # Trap: once a DLP rule references this label it is locked; change the rule first.
+  cui_label:
+    title: CUI
+    description: Controlled Unclassified Information (32 CFR 2002). Handle per the enclave SSP.
+    fields:
+      - name: Designation
+        choices:
+          - CUI Basic
+          - CUI Specified

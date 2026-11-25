@@ -2,3 +2,5 @@ ansible-core>=2.17
 ansible-lint>=25.1
 scubagoggles>=1.0
 gam7>=7.52
+google-api-python-client>=2.150
+google-auth>=2.30

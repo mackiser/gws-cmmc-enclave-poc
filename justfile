@@ -20,6 +20,7 @@ apply:
 scuba *args:
     scubagoggles gws -o evidence/ {{ args }}
 
-# Self-check for the simulated-tenant GAM stand-in
+# Self-checks for the helper scripts
 test:
     python3 scripts/fakegam.py selftest
+    python3 scripts/drive_labels.py selftest

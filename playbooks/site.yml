@@ -5,4 +5,5 @@
   roles:
     - preflight
     - chrome_policy
-    # M2 labels -> M3 dlp -> M4 gui_checklist
+    - labels
+    # M3 dlp -> M4 gui_checklist

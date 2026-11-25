@@ -1,0 +1,55 @@
+---
+# Order matters: create (draft) -> publish -> M3's DLP rule references the published label.
+# Content drift on an existing label is reported, not auto-fixed: once DLP rules use a label
+# it's locked, and editing it means changing those rules first.
+
+- name: Read the CUI label
+  ansible.builtin.command:
+    argv: "{{ drive_labels_cmd + ['show', '--title', cmmc.cui_label.title] }}"
+  register: labels_read
+  changed_when: false
+  check_mode: false  # read-only, so run it under --check too
+
+- name: Decide what the CUI label needs
+  ansible.builtin.set_fact:
+    labels_current: "{{ labels_read.stdout | from_json }}"
+    labels_action: >-
+      {%- set have = labels_read.stdout | from_json -%}
+      {%- if have is none -%} create
+      {%- elif have.fields != cmmc.cui_label.fields
+            or have.description != cmmc.cui_label.description
+            or have.state not in ['PUBLISHED', 'UNPUBLISHED_DRAFT'] -%} manual
+      {%- elif have.state == 'UNPUBLISHED_DRAFT' -%} publish
+      {%- else -%} none
+      {%- endif -%}
+
+- name: Report CUI label drift
+  ansible.builtin.debug:
+    msg:
+      action: "{{ labels_messages[labels_action] }}"
+      have: "{{ labels_current }}"
+      want: "{{ cmmc.cui_label }}"
+  vars:
+    labels_messages:
+      create: Missing. Will create it, then publish it.
+      publish: Exists as an unpublished draft. Will publish it.
+      manual: Differs from the baseline or is disabled. Fix it in the label manager (drive.google.com/labels). DLP rules using it may lock it.
+      none: Published and matches the baseline.
+  changed_when: labels_action != 'none'
+
+- name: Create the CUI label as a draft
+  ansible.builtin.command:
+    argv: "{{ drive_labels_cmd + ['create', '--spec', cmmc.cui_label | to_json] }}"
+  register: labels_created
+  when: labels_action == 'create'
+  changed_when: true
+
+# `not ansible_check_mode`: under --check the create above is skipped, so there's no new
+# label name to template into argv. A false `when` skips before argv is templated.
+- name: Publish the CUI label
+  ansible.builtin.command:
+    argv: "{{ drive_labels_cmd + ['publish', '--name', labels_name] }}"
+  vars:
+    labels_name: "{{ (labels_created.stdout | from_json).name if labels_action == 'create' else labels_current.name }}"
+  when: labels_action in ['create', 'publish'] and not ansible_check_mode
+  changed_when: true
