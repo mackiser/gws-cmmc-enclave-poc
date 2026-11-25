@@ -1,7 +1,45 @@
 ---
 # CMMC Level 2 baseline for every tenant. Every setting cites its public source:
-#   [CMMC-IG]  Google Workspace CMMC Level 2 Implementation Guide (Feb 2025)
-#   [SCuBA]    CISA SCuBA Google Workspace baselines (policy ID, e.g. GWS.CHROME.x.y)
-# Tenants deviate only via host_vars/<tenant>/overrides.yml + a matching exceptions.yml entry.
-#
-# Settings land here milestone by milestone (M1 chrome_policy, M2 labels, M3 dlp).
+#   [CMMC-IG pN]  Google Workspace CMMC Level 2 Implementation Guide (Feb 2025), page N
+#   [SCuBA]       CISA SCuBA Google Workspace baselines (policy ID, e.g. GWS.DRIVEDOCS.x.y)
+#   [PoC scope]   Not in either source: an enclave design choice, with the CMMC practice it supports
+# Tenants deviate only via host_vars/<tenant>/overrides.yml plus a matching exceptions.yml entry.
+# (verify) = name seen only in secondary docs; confirm with `gam show chromeschemas filter <kw>`.
+
+baseline:
+  # Chrome user/browser policies on the CUI enclave OU. They only bind managed Chrome
+  # (CBCM-enrolled browsers or ChromeOS); production pairs them with Context-Aware Access.
+  # Values use GAM7's format: enums without their prefix, lists of URLs.
+  chrome_policies:
+    # Deny all, permit by exception: block every URL, allow only what the enclave needs.
+    # [CMMC-IG p141 AC.L1-3.1.20 + p167 SC.L2-3.13.6 "Chrome URL Blocklist or Allowlist"]
+    chrome.users.UrlBlocking:
+      urlBlocklist:
+        - "*"
+      urlAllowlist:  # (verify) field name. Chrome URL filters match the host and all its subdomains.
+        - mail.google.com          # Gmail
+        - drive.google.com         # Drive
+        - docs.google.com          # Docs/Sheets/Slides editors; Drive opens files here
+        - accounts.google.com      # sign-in, 2SV, session refresh: without it nothing loads
+        - gstatic.com              # JS/CSS/fonts for every Google app
+        - googleusercontent.com    # Drive previews, attachment rendering, avatars
+        - apis.google.com          # shared JS loader (gapi) used by Gmail and Drive
+        - clients6.google.com      # Drive web's backend API endpoint
+        - ogs.google.com           # Google bar / account switcher
+        # (verify) on a managed browser: sign in, open Gmail and Drive, and add any host
+        # DevTools shows as blocked by policy (ERR_BLOCKED_BY_ADMINISTRATOR).
+
+    # Wipe local profile data when the browser closes, so no CUI stays in cache or disk.
+    # [PoC scope] supports AC.L2-3.1.3 (control the flow of CUI). (verify) schema name.
+    chrome.users.ForceEphemeralMode:
+      forceEphemeralProfiles: true
+
+    # No file downloads to the endpoint. [PoC scope] supports AC.L2-3.1.3.
+    # Enum values confirmed on the managed-guest twin schema; (verify) user schema/field name.
+    chrome.users.DownloadRestrictions:
+      safeBrowsingDownloadRestrictions: BLOCK_ALL_DOWNLOAD
+
+    # No printing CUI from the browser. [PoC scope] supports AC.L2-3.1.3.
+    # (verify) schema and field are a best guess from Chrome's PrintingEnabled policy.
+    chrome.users.PrintingEnabled:
+      printingEnabled: false

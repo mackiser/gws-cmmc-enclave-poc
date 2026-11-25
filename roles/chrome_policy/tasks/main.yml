@@ -1,0 +1,29 @@
+---
+# Idempotency pattern: read live state -> compare with the baseline -> write only what differs.
+
+# Reads never change anything, so check_mode: false lets them run under --check too
+# (by default `command` is skipped in check mode, which would leave nothing to compare).
+- name: Read live Chrome policies on the enclave OU
+  ansible.builtin.command:
+    argv: "{{ gam_cmd + ['show', 'chromepolicies', 'ou', chrome_policy_ou,
+                         'filter', cmmc.chrome_policies.keys() | join(','), 'formatjson'] }}"
+  register: chrome_policy_read
+  changed_when: false
+  check_mode: false
+
+- name: Compare live policies with the baseline
+  ansible.builtin.set_fact:
+    chrome_policy_result: "{{ lookup('ansible.builtin.template', 'drift.json.j2') | from_json }}"
+
+# Reports as "changed" when drift exists, so `just check` exits with a visible change count.
+- name: Report Chrome policy drift
+  ansible.builtin.debug:
+    msg: "{{ chrome_policy_result.drift if chrome_policy_result.drift else 'No drift: matches baseline' }}"
+  changed_when: chrome_policy_result.drift | length > 0
+
+# Skipped automatically under --check: `command` never runs in check mode.
+- name: Write drifted Chrome policies
+  ansible.builtin.command:
+    argv: "{{ gam_cmd + ['update', 'chromepolicy'] + chrome_policy_result.argv + ['ou', chrome_policy_ou] }}"
+  when: chrome_policy_result.drift | length > 0
+  changed_when: true

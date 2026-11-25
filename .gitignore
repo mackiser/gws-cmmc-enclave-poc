@@ -22,3 +22,6 @@ evidence/*
 .venv/
 __pycache__/
 *.retry
+
+# Simulated tenant state written by scripts/fakegam.py
+mock_tenant/

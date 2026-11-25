@@ -1,0 +1,7 @@
+---
+# How roles call GAM. A tenant without real credentials overrides this in inventory/hosts.yml.
+gam_cmd: [gam]
+
+# The baseline with this tenant's approved overrides merged in. Roles read `cmmc`, never `baseline`.
+# combine(recursive=True) merges nested dicts key by key; lists are replaced, not appended.
+cmmc: "{{ baseline | combine(baseline_overrides | default({}), recursive=True) }}"

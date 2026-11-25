@@ -4,4 +4,5 @@
   gather_facts: false  # nothing to gather: the "host" is a tenant, not a machine
   roles:
     - preflight
-    # M1 chrome_policy -> M2 labels -> M3 dlp -> M4 gui_checklist
+    - chrome_policy
+    # M2 labels -> M3 dlp -> M4 gui_checklist

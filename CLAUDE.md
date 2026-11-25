@@ -31,6 +31,11 @@ One repo, one tenant, six demo steps:
 ## Architecture decisions already made
 
 - **Ansible orchestrates and GAM7 does the API calls** wherever GAM supports the operation. Ansible's job is variables, ordering, idempotency checks and reporting.
+- **Simulated tenant (no real tenant yet, as of 2026-11-24):** roles call GAM through the `gam_cmd` variable. `testtenant` sets it to `scripts/fakegam.py` in `inventory/hosts.yml`.
+  - fakegam implements only the GAM commands the roles use, with GAM7's real syntax and output, copied from the gam7 7.52.5 source. State lives in `mock_tenant/state.json`, which is gitignored.
+  - Each new GAM command a role needs must be added to fakegam, with a selftest assert, so it mirrors real GAM.
+  - Going live means deleting the `gam_cmd` line and verifying the *(verify)* schema names.
+  - From Git Bash, set `MSYS_NO_PATHCONV=1` before passing OU paths like `/CUI Enclave` to `docker compose run`. Otherwise they get rewritten into Windows paths.
 - Where GAM7 doesn't support an operation (likely Policy API DLP create and Drive Labels admin create; *verify first*), use a **small Python script** in `scripts/` built on `google-api-python-client`, called from Ansible. Promote it to a custom module only if needed.
 - **Idempotency pattern:** read current state, compare it with the desired state, then write only if different. Set `changed_when` from the comparison. Every role must support `--check`.
 - **Variable layering:**
@@ -115,9 +120,28 @@ The end state is three pieces: a versioned **Ansible collection** (roles plus ba
 ## Open questions to resolve early
 
 1. Does GAM7 support Policy API DLP rule create/patch and Drive Labels admin create/publish, or do these need `scripts/`?
+   **Answered from public docs (2026-11-24):**
+   - Chrome policy: GAM7 covers it. `gam show chromepolicies ou <OU> [filter ...] formatjson` reads, `gam update chromepolicy <Schema> (<field> <value>|json <JSON>) ou <OU>` writes, and `gam show chromeschemas filter <kw> formatjson` lists schemas.
+   - DLP: GAM7 ≥ 7.46.00 has `gam create policy json <JSON>` / `gam update policy json <JSON>` and `gam info policies <name> formatjson`. It is generic JSON with `type: settings/rule.dlp`. The wiki suggests building a template rule in the console and exporting it, and gives no rule.dlp JSON example.
+   - Drive Labels admin create/publish: **not in GAM7**, so it needs `scripts/`. Use `labels.create` (`labelType: ADMIN`, `useAdminAccess=true`; a new label starts as `UNPUBLISHED_DRAFT`), then `labels.publish`. The admin needs the "Manage Classification Labels" privilege.
+   - Policy API create/patch/delete covers rules and detectors only. Quota is 1 QPS per project and per customer, and can't be raised.
 2. Can a DASA call the Policy API, or does it need a super admin user via domain-wide delegation?
+   **Partly answered:** Google's Policy API setup doc and ScubaGoggles both use a service account with **domain-wide delegation** plus a `subject` admin email, scope `cloud-identity.policies`. Whether a DASA works is still unverified.
 3. Which tenant edition and trial is available, and is Assured Controls Plus needed for any PoC step? (Probably not.)
+   **Status (2026-11-24): no tenant available.** The PoC is built against a simulated tenant until one exists.
 4. Exact Chrome schema names for ephemeral profiles, downloads and printing.
+   **Partly answered (GAM wiki; re-check with `gam show chromeschemas` once a tenant exists):**
+   - Seen verbatim:
+     - `chrome.users.UrlBlocking.urlBlocklist`
+     - `chrome.users.BrowserSignin.browserSignin` (DISABLE/ENABLE/FORCE)
+     - `chrome.users.BrowserGuestModeEnabled`
+   - Seen verbatim only in the managed-guest twin schema: DownloadRestrictions enum values NO_SPECIAL_RESTRICTIONS … BLOCK_ALL_DOWNLOAD.
+   - *(verify)*:
+     - `UrlBlocking.urlAllowlist`
+     - `chrome.users.ForceEphemeralMode.forceEphemeralProfiles`
+     - `chrome.users.DownloadRestrictions.safeBrowsingDownloadRestrictions`
+     - `chrome.users.IncognitoMode.incognitoModeAvailability`
+   - Printing schema not found (`chrome.users.AllowPrinting.printingEnabled` is a guess).
 
 ## References
 

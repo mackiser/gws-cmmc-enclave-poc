@@ -19,3 +19,7 @@ apply:
 # CISA ScubaGoggles assessment; writes a timestamped report folder under evidence/
 scuba *args:
     scubagoggles gws -o evidence/ {{ args }}
+
+# Self-check for the simulated-tenant GAM stand-in
+test:
+    python3 scripts/fakegam.py selftest

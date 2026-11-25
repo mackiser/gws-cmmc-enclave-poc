@@ -1,0 +1,27 @@
+{#- Compares live Chrome policies (GAM `show chromepolicies ... formatjson`, one JSON object per
+    line) with cmmc.chrome_policies. Renders JSON: {"drift": {schema: {have, want}}, "argv": [...]}
+    where argv is the `gam update chromepolicy` arguments that fix every drifted schema. -#}
+{%- set current = {} -%}
+{%- for line in chrome_policy_read.stdout_lines if line.startswith('{') -%}
+{%-   set policy = line | from_json -%}
+{%-   set _ = current.update({policy.name: policy.fields | items2dict(key_name='name', value_name='value')}) -%}
+{%- endfor -%}
+{%- set drift = {} -%}
+{%- set argv = [] -%}
+{%- for schema, fields in cmmc.chrome_policies.items() -%}
+{#-   GAM shows lists comma-joined and takes them back the same way #}
+{%-   set want = {} -%}
+{%-   for field, value in fields.items() -%}
+{%-     set _ = want.update({field: (value | join(',')) if (value is sequence and value is not string) else value}) -%}
+{%-   endfor -%}
+{%-   set have = current.get(schema, {}) -%}
+{%-   set ns = namespace(differs=false) -%}
+{%-   for field in want if have.get(field) != want[field] -%}
+{%-     set ns.differs = true -%}
+{%-   endfor -%}
+{%-   if ns.differs -%}
+{%-     set _ = drift.update({schema: {'have': have, 'want': want}}) -%}
+{%-     set _ = argv.extend([schema, 'json', {'fields': want | dict2items(key_name='name', value_name='value')} | to_json]) -%}
+{%-   endif -%}
+{%- endfor -%}
+{{ {'drift': drift, 'argv': argv} | to_json }}
