@@ -4,21 +4,30 @@
 
 > **Status: proof of concept, running against a simulated tenant.** The automation is complete for the scope below and tested end to end. The Google API calls are written against GAM7's source and Google's published API schemas, but they haven't yet run against a live tenant. [What's verified vs simulated](#whats-verified-vs-simulated) lists exactly what still needs a real tenant.
 
-## Explain it like I'm five
+## In plain terms: what actually happens
 
-Every client gets a **locked room** for their secret papers, the CUI. Right now, a person sets up each room by hand from memory: which doors lock, who gets a key, and whether papers can be photocopied. No two rooms come out quite the same. Nobody notices when someone props a door open later.
+This is infrastructure as code for a Workspace tenant. There are four pieces:
 
-This project turns the room setup into a **written recipe**:
+- **Ansible is the engine.** It reads YAML files that describe how a tenant should be configured, then runs a fixed sequence of steps, called *roles*, to make the tenant match. Nothing is installed in the tenant. Ansible runs in a container on an engineer's machine or a CI runner.
+- **GAM7 does the API calls.** It's the command-line tool most Workspace admins already use. Ansible calls it to read and write settings through Google's APIs. GAM has no command for creating classification labels, so a small Python script in `scripts/` calls that API directly.
+- **The baseline** ([`baseline.yml`](inventory/group_vars/all/baseline.yml)) is the standard build: the Chrome policies, the CUI label, the DLP rule and the settings that have to be set by hand. Each setting cites the page of Google's CMMC guide it comes from.
+- **The client files** ([`host_vars/<client>/`](inventory/host_vars/testtenant/)) hold only what's unique to one client: domain, customer ID, the enclave OU, and any approved deviations from the baseline.
 
-1. **One recipe for every room.** Each step says which rulebook it comes from.
-2. **A robot follows the recipe.** It checks each room, fixes only what's wrong, and leaves everything else alone. Run it again and it does nothing, because nothing is wrong.
-3. **Changing the recipe needs a signed permission slip.** It must say why, which rule it bends, who approved it and when it expires. Without the slip, the robot refuses to run.
-4. **Some steps the robot can't reach.** Google doesn't let software change everything. Those steps go on a printed to-do list, so a person does them the same way every time.
-5. **The robot does a daily walk-through.** If someone propped a door open, it writes a dated note saying what changed and what it should be, and the robot can close it again.
+What `just apply` does, in order:
 
-When the assessor asks "prove this room is set up right and stayed that way," you hand them the recipe, the permission slips and the dated walk-through notes. You don't hunt for screenshots.
+1. **Preflight.** Before anything touches the tenant, every client override is checked against `exceptions.yml`. The run stops if an override has no exception, the exception has expired, a setting name is misspelled, or a control ID is malformed.
+2. **Read.** Each role asks Google for the current value of the settings it owns, for example `gam show chromepolicies ou "/CUI Enclave"`.
+3. **Compare.** Ansible compares the live values with the baseline plus the approved overrides.
+4. **Write only the difference.** If a setting differs, GAM writes that one setting and Ansible reports it as `changed`. If nothing differs, nothing is written. This is *idempotency*: a second run straight after the first changes nothing, so it's safe to run on a schedule.
+5. **Order matters.** Chrome policies come first. Then the CUI label is created and published. The DLP rule comes last, because it applies the label by ID and can't point at a label that doesn't exist yet.
+6. **Checklist.** Google's APIs can't write some settings, such as 2SV, session length, Context-Aware Access and the Gmail CUI footer. These are rendered into a Markdown checklist with the value, console path, control and source for each one.
 
-**One sentence:** Every client's CUI enclave is built from the same version-controlled standard, and any deviation is pre-approved and on record. Drift gets caught and fixed automatically, and the evidence for the assessor is generated as a by-product.
+The same roles run in two read-only modes:
+
+- **`just check`** uses Ansible's `--check` mode. It runs steps 1–3 and shows what *would* change, without writing anything.
+- **`just audit`** runs the same check and writes a dated drift report to `evidence/`. It exits non-zero if anything drifted, so a scheduled run is continuous monitoring and the reports are CM.L2-3.4.x evidence. It also runs CISA ScubaGoggles for an independent second opinion.
+
+**In one sentence:** every client's CUI enclave is built from the same version-controlled standard. Deviations need an approved, expiring exception on record. Drift is caught and corrected automatically, and the evidence for the assessor comes out as a by-product.
 
 ## The problem
 
@@ -102,8 +111,8 @@ flowchart LR
   A --> V[evidence/ dated report]
 ```
 
-- **Ansible orchestrates and GAM7 calls the APIs.** Each role reads live state, compares it with the baseline, and writes only what differs. So `--check` is an exact preview, reruns are no-ops, and the audit is just the same roles with writes skipped.
-- **Where GAM7 has no command** (admin classification labels), a small helper in [`scripts/`](scripts/) calls the API directly.
+The step-by-step version is in [In plain terms](#in-plain-terms-what-actually-happens).
+
 - **Simulated tenant:** [`scripts/fakegam.py`](scripts/fakegam.py) stands in for GAM7. It uses GAM's real command syntax and JSON output, copied from the GAM7 7.52.5 source, and keeps tenant state in a JSON file. Switching to a real tenant means removing three settings from [`inventory/hosts.yml`](inventory/hosts.yml) and supplying credentials. No role changes.
 
 ## What's verified vs simulated
