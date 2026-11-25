@@ -6,7 +6,7 @@ Pitch write-up (problem, 10-minute demo, before/after results, roadmap) lands in
 
 ## Quick start
 
-Everything runs in a container (Ansible can't be a control node on native Windows). Only Docker is needed on the host.
+Everything runs in a container (Ansible can't be a control node on native Windows). Only Docker is needed on the host. To edit on one machine and run on a Docker host, use `scripts/sync-vm.sh [ssh-host] [dir]`. It mirrors the working tree, committed or not, and then you run the commands below in that directory.
 
 ```sh
 docker compose build

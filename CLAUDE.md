@@ -35,7 +35,11 @@ One repo, one tenant, six demo steps:
   - fakegam implements only the GAM commands the roles use, with GAM7's real syntax and output, copied from the gam7 7.52.5 source. State lives in `mock_tenant/state.json`, which is gitignored.
   - Each new GAM command a role needs must be added to fakegam, with a selftest assert, so it mirrors real GAM.
   - Going live means deleting the `gam_cmd` line and verifying the *(verify)* schema names.
-  - From Git Bash, set `MSYS_NO_PATHCONV=1` before passing OU paths like `/CUI Enclave` to `docker compose run`. Otherwise they get rewritten into Windows paths.
+- **Where things run:** edit on Windows (`D:\Projects\gws-cmmc-enclave`) and run on the Docker VM.
+  - Run `sh scripts/sync-vm.sh` to mirror the working tree, committed or not, to `docker:/opt/docker/gws-cmmc-enclave-poc`. It keeps the VM's `mock_tenant/` and `evidence/`.
+  - Then run `ssh docker 'cd /opt/docker/gws-cmmc-enclave-poc && docker compose run --rm -T ansible just <recipe>'`.
+  - Local Docker Desktop also works. From Git Bash, set `MSYS_NO_PATHCONV=1` first, or OU paths like `/CUI Enclave` get rewritten into Windows paths.
+  - `/opt/docker` is Mac's `docker-config` backup repo: a daily root timer commits any `compose.y*ml`, `Dockerfile` and `.env` under it.
 - Where GAM7 doesn't support an operation (likely Policy API DLP create and Drive Labels admin create; *verify first*), use a **small Python script** in `scripts/` built on `google-api-python-client`, called from Ansible. Promote it to a custom module only if needed.
 - **Idempotency pattern:** read current state, compare it with the desired state, then write only if different. Set `changed_when` from the comparison. Every role must support `--check`.
 - **Variable layering:**
@@ -141,7 +145,7 @@ The end state is three pieces: a versioned **Ansible collection** (roles plus ba
      - `chrome.users.ForceEphemeralMode.forceEphemeralProfiles`
      - `chrome.users.DownloadRestrictions.safeBrowsingDownloadRestrictions`
      - `chrome.users.IncognitoMode.incognitoModeAvailability`
-   - Printing schema not found (`chrome.users.AllowPrinting.printingEnabled` is a guess).
+   - Printing schema not found. The baseline guesses `chrome.users.PrintingEnabled.printingEnabled`, after Chrome's PrintingEnabled policy.
 
 ## References
 

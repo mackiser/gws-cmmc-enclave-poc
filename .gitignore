@@ -21,6 +21,8 @@ evidence/*
 # --- Tooling ---
 .venv/
 __pycache__/
+# ansible-lint cache
+.ansible/
 *.retry
 
 # Simulated tenant state written by scripts/fakegam.py

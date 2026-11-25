@@ -3,9 +3,14 @@ services:
   ansible:
     build: .
     image: gws-cmmc-enclave:dev
+    # Run as the host user so files written into the repo (mock_tenant/, evidence/) stay
+    # editable without sudo. 1000 = first user on Debian; override via HOST_UID/HOST_GID.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     volumes:
       - .:/work
     environment:
-      # Windows bind mounts are world-writable, so Ansible ignores ./ansible.cfg unless pinned
+      # Pinned because Ansible ignores ./ansible.cfg in a world-writable dir (Windows bind mounts)
       ANSIBLE_CONFIG: /work/ansible.cfg
-    # M1: mount GAM7 config read-only, e.g. ${USERPROFILE}/.gam:/root/.gam:ro
+      # That UID has no home in the image; Ansible and ansible-lint need a writable one
+      HOME: /tmp
+    # Going live: mount GAM7 config read-only, e.g. ~/.gam:/tmp/.gam:ro

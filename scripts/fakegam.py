@@ -47,6 +47,8 @@ def show_chromepolicies(args):
     if "formatjson" not in opts:
         sys.exit("fakegam: only 'formatjson' output is implemented")
     ou = opts.get("ou") or opts.get("orgunit")
+    if not ou:
+        sys.exit("fakegam: show chromepolicies needs 'ou <OU>'")
     filters = str(opts.get("filter", "chrome.users.*")).replace(",", " ").split()
     resolved = {}
     for src in lineage(ou):
