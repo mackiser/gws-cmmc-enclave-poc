@@ -1,0 +1,22 @@
+---
+# Read-only audit: the same roles as site.yml in check mode. Every read runs (those tasks set
+# check_mode: false), every write is skipped, so audit and apply can never disagree about what
+# "drift" means. The audit role then writes a dated report to evidence/.
+# Run with --check (`just audit` does). The play keyword below also skips writes, but only the
+# CLI flag sets `ansible_check_mode`, which the roles' guards read.
+- name: Audit CMMC enclave against the baseline (read-only)
+  hosts: all
+  gather_facts: false
+  check_mode: true
+  pre_tasks:
+    - name: Refuse to run without --check
+      ansible.builtin.assert:
+        that: ansible_check_mode
+        fail_msg: Run the audit with --check (`just audit` does).
+        quiet: true
+  roles:
+    - preflight
+    - chrome_policy
+    - labels
+    - dlp
+    - audit

@@ -1,0 +1,52 @@
+---
+# Last role in playbooks/audit.yml. The earlier roles ran in check mode and left their findings
+# in facts (chrome_policy_result, labels_action, dlp_action); this turns them into a dated
+# report in evidence/ and fails the run if anything drifted, so CI or cron sees it.
+# Tasks here that only touch local files or read the tenant set check_mode: false.
+
+- name: Count drift and stamp the run
+  ansible.builtin.set_fact:
+    audit_timestamp: "{{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+    audit_drift_count: >-
+      {{ chrome_policy_result.drift | length
+         + (labels_action != 'none') | int
+         + (dlp_action != 'none') | int }}
+
+# CISA ScubaGoggles reads the tenant and writes JSON + HTML. (verify) flags on first real run;
+# `scubagoggles setup` (OPA download, output dir) must have run once in the container.
+- name: Run CISA ScubaGoggles
+  ansible.builtin.command:
+    argv:
+      - scubagoggles
+      - gws
+      - --outputpath
+      - "{{ playbook_dir }}/../evidence/scubagoggles"
+      - --credentials
+      - "{{ lookup('ansible.builtin.env', 'GOOGLE_APPLICATION_CREDENTIALS') }}"
+      - --subjectemail
+      - "{{ lookup('ansible.builtin.env', 'GWS_ADMIN_SUBJECT') }}"
+      - --customerid
+      - "{{ client_customer_id }}"
+      - --quiet
+  when: scubagoggles_enabled
+  changed_when: false
+  check_mode: false
+
+- name: Make sure the evidence folder exists
+  ansible.builtin.file:
+    path: "{{ playbook_dir }}/../evidence"
+    state: directory
+    mode: "0755"
+  check_mode: false
+
+- name: Write the drift report
+  ansible.builtin.template:
+    src: report.md.j2
+    dest: "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}-audit-{{ audit_timestamp | replace(':', '') }}.md"
+    mode: "0644"
+  check_mode: false
+
+- name: Fail when the tenant has drifted
+  ansible.builtin.fail:
+    msg: "{{ audit_drift_count }} drift item(s). Report: evidence/{{ inventory_hostname }}-audit-{{ audit_timestamp | replace(':', '') }}.md"
+  when: audit_drift_count | int > 0

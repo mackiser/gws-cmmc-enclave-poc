@@ -1,0 +1,53 @@
+{#- Drift report from the facts the roles set while running in check mode. -#}
+{%- macro cell(value) -%}`{{ value | to_json | replace('|', '\\|') }}`{%- endmacro -%}
+# Drift audit: {{ client_name }}
+
+- Tenant: {{ client_domain }}, enclave OU `{{ client_ous.cui_enclave }}`
+- Run (UTC): {{ audit_timestamp }}
+- Result: **{{ 'DRIFT FOUND: ' ~ audit_drift_count ~ ' item(s)' if audit_drift_count | int > 0 else 'CLEAN: live tenant matches the baseline' }}**
+- Fix: `just check` previews the correction, `just apply` makes it.
+
+## Drift
+
+{% if audit_drift_count | int == 0 %}
+None.
+{% else %}
+| Area | Setting | Live | Baseline |
+|---|---|---|---|
+{% for schema, d in chrome_policy_result.drift.items() %}
+{% for field, want in d.want.items() if d.have.get(field) != want %}
+| Chrome policy | `{{ schema }}.{{ field }}` | {{ cell(d.have.get(field, 'unset')) }} | {{ cell(want) }} |
+{% endfor %}
+{% endfor %}
+{% if labels_action != 'none' %}
+| Drive label | `{{ cmmc.cui_label.title }}` ({{ labels_action }}) | {{ cell(labels_current if labels_current else 'missing') }} | {{ cell(cmmc.cui_label) }} |
+{% endif %}
+{% if dlp_action == 'create' %}
+| DLP rule | `{{ cmmc.dlp_rule.displayName }}` | `missing` | {{ cell(cmmc.dlp_rule) }} |
+{% elif dlp_action != 'none' %}
+{% for key, want in cmmc.dlp_rule.items() if dlp_current[0].setting.value.get(key) != want %}
+| DLP rule | `{{ key }}` | {{ cell(dlp_current[0].setting.value.get(key, 'unset')) }} | {{ cell(want) }} |
+{% endfor %}
+{% endif %}
+{% endif %}
+
+## Approved deviations
+
+{% set approved = baseline_exceptions | default([], true) | selectattr('setting', 'in', preflight_check.overridden) | list %}
+{% if approved %}
+| Setting | Control | Reason | Approved by | Expires |
+|---|---|---|---|---|
+{% for e in approved %}
+| `{{ e.setting }}` | {{ e.control }} | {{ e.reason }} | {{ e.approved_by }} | {{ e.expires }} |
+{% endfor %}
+{% else %}
+None.
+{% endif %}
+
+## CISA ScubaGoggles
+
+{% if scubagoggles_enabled %}
+Report written under `evidence/scubagoggles/` (timestamped folder, JSON and HTML).
+{% else %}
+Not run: `scubagoggles_enabled` is false for this tenant (simulated tenant; ScubaGoggles needs a real one).
+{% endif %}

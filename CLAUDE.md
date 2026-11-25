@@ -53,6 +53,11 @@ One repo, one tenant, six demo steps:
 - **`preflight` role runs first** (tag `always`) and fails the play if any override lacks an exception entry or any exception has expired. This is a key pitch point because it turns deviations into SSP/POA&M-ready records.
   - It also fails on override keys that aren't in the baseline (typos), malformed control IDs, and dates that aren't YYYY-MM-DD. Exceptions with no matching override only produce a warning.
   - Logic lives in `roles/preflight/templates/exceptions.json.j2`. Its `preflight_check` fact is reused by `gui_checklist`, which writes approved deviations into the checklist.
+- **Audit** (`playbooks/audit.yml`, `just audit`): runs the same roles as site.yml in check mode, then the `audit` role.
+  - The `audit` role writes `evidence/<tenant>-audit-<UTC>.md` from the roles' facts (`chrome_policy_result`, `labels_action`, `dlp_action`), and fails if anything drifted.
+  - It runs ScubaGoggles when `scubagoggles_enabled`. That's off for `testtenant`, and the report says it wasn't run.
+  - Gotcha: the play keyword `check_mode: true` skips writes but does **not** set `ansible_check_mode`; only the `--check` CLI flag does. The roles' guards read `ansible_check_mode`, so audit.yml asserts it's set, and `just audit` passes `--check`.
+  - `just demo-drift` scripts the drift demo on the simulated tenant: start compliant, change a setting, audit fails, check, apply, audit is clean.
 - **GUI-only settings** live in the baseline under `gui_settings`. `just checklist` renders them to `evidence/<tenant>-gui-checklist.md` with each setting's value, console path, control and source. The playbook tags (`chrome`, `labels`, `dlp`, `checklist`) select roles.
 - **Auth:** start with a GCP project and service account. Evaluate a delegated admin service account (DASA) versus domain-wide delegation. The Policy API needs **super admin** privileges *(verify whether a DASA can hold them)*. Document the credential's blast radius in the README: in production it's an MSP credential with access to every client's CUI enclave.
 

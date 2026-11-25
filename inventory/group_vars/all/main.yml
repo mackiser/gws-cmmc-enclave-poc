@@ -4,6 +4,8 @@ gam_cmd: [gam]
 # Drive Labels helper (GAM7 can't create/publish admin labels). Real API auth comes from env:
 # GOOGLE_APPLICATION_CREDENTIALS (SA key path) and GWS_ADMIN_SUBJECT (admin email).
 drive_labels_cmd: [python3, "{{ playbook_dir }}/../scripts/drive_labels.py"]
+# `just audit` runs CISA ScubaGoggles too (same env-var credentials). Off for simulated tenants.
+scubagoggles_enabled: true
 
 # The baseline with this tenant's approved overrides merged in. Roles read `cmmc`, never `baseline`.
 # combine(recursive=True) merges nested dicts key by key; lists are replaced, not appended.

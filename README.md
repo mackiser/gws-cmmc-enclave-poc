@@ -11,8 +11,11 @@ Everything runs in a container (Ansible can't be a control node on native Window
 ```sh
 docker compose build
 docker compose run --rm ansible just lint
-docker compose run --rm ansible just check   # dry run against the tenant
-docker compose run --rm ansible just scuba   # ScubaGoggles report -> evidence/
+docker compose run --rm ansible just check       # dry run against the tenant
+docker compose run --rm ansible just apply
+docker compose run --rm ansible just audit       # read-only drift report -> evidence/, fails on drift
+docker compose run --rm ansible just checklist   # manual-settings checklist -> evidence/
+docker compose run --rm ansible just demo-drift  # simulated console change: detect, fix, re-audit
 ```
 
 Tenant values go in `inventory/host_vars/<tenant>/`. Secrets never go in the repo (see `.gitignore`).
