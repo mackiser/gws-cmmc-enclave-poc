@@ -5,7 +5,9 @@
 - Tenant: {{ client_domain }}, enclave OU `{{ client_ous.cui_enclave }}`
 - Run (UTC): {{ audit_timestamp }}
 - Result: **{{ 'DRIFT FOUND: ' ~ audit_drift_count ~ ' item(s)' if audit_drift_count | int > 0 else 'CLEAN: live tenant matches the baseline' }}**
+{% if audit_drift_count | int > 0 %}
 - Fix: `just check` previews the correction, `just apply` makes it.
+{% endif %}
 
 ## Drift
 
