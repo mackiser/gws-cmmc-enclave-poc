@@ -1,4 +1,9 @@
 ---
-# Only settings that differ from group_vars/all/baseline.yml, same key paths.
-# Every key here needs an entry in exceptions.yml or preflight fails the play.
+# Only settings that differ from group_vars/all/baseline.yml, same nesting. Each
+# "<section>/<key>" overridden here (e.g. chrome_policies/chrome.users.DownloadRestrictions)
+# needs a matching entry in exceptions.yml, or preflight fails the play. Example:
+#   baseline_overrides:
+#     chrome_policies:
+#       chrome.users.DownloadRestrictions:
+#         safeBrowsingDownloadRestrictions: BLOCK_DANGEROUS_DOWNLOAD
 baseline_overrides: {}

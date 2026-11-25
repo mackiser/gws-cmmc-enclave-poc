@@ -1,6 +1,5 @@
 ---
 # Runs first and stops the play before anything touches the tenant.
-# M4 adds: every override has an exception, no exception has expired.
 - name: Assert tenant identity is filled in
   ansible.builtin.assert:
     that:
@@ -8,3 +7,25 @@
       - client_customer_id is match('^C[0-9a-z]+$')
     fail_msg: "Fill in inventory/host_vars/{{ inventory_hostname }}/client.yml"
     quiet: true
+
+# Every deviation from the baseline needs an approved, unexpired exception record
+# (setting, control, reason, approved_by, expires): the SSP/POA&M entry for that override.
+- name: Check overrides against exceptions
+  ansible.builtin.set_fact:
+    preflight_check: "{{ lookup('ansible.builtin.template', 'exceptions.json.j2') | from_json }}"
+
+- name: Warn about exceptions with no matching override
+  ansible.builtin.debug:
+    msg: "Stale exceptions (nothing overridden; remove them): {{ preflight_check.stale }}"
+  when: preflight_check.stale | length > 0
+
+- name: Stop on unapproved, expired or malformed deviations
+  ansible.builtin.assert:
+    that: preflight_check.errors | length == 0
+    fail_msg: "{{ preflight_check.errors }}"
+    quiet: true
+
+- name: Show approved deviations
+  ansible.builtin.debug:
+    msg: "{{ baseline_exceptions | selectattr('setting', 'in', preflight_check.overridden) | list }}"
+  when: preflight_check.overridden | length > 0

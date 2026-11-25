@@ -91,3 +91,74 @@ baseline:
     # Real tenant testing: start INACTIVE or with driveAction.auditOnly. DLP rescans existing
     # files and changes can take hours to apply.
     state: ACTIVE
+
+  # Settings Google's APIs can't write today (read-only or unsupported in the Policy API).
+  # gui_checklist renders them as a Markdown checklist for the engineer. Same rules as the
+  # rest of the baseline: overrides need an exception (path gui_settings/<key>).
+  gui_settings:
+    two_step_verification:
+      setting: 2-Step Verification
+      value: Enforcement On for the CUI Enclave OU; methods limited to security keys and passkeys
+      console: Security > Authentication > 2-step verification
+      control: IA.L2-3.5.3
+      source: "[CMMC-IG p63] path and enforcement; methods: [PoC scope] phishing-resistant MFA"
+    password_management:
+      setting: Password management
+      value: Enforce strong password; minimum length 15; enforce at next sign-in
+      console: Security > Authentication > Password management
+      control: IA.L2-3.5.7
+      source: "[CMMC-IG p66-67] path and options; length: [PoC scope], set per SSP"
+    session_control:
+      setting: Google session control
+      value: Web session duration 12 hours
+      console: Security > Access and data control > Google session control
+      control: AC.L2-3.1.11
+      source: "[CMMC-IG p29 \"Google Session Terminate\"]; duration: [PoC scope], set per SSP"
+    multi_party_approval:
+      setting: Multi-party approval for sensitive admin actions
+      value: "On (needs 2+ super admins): protects 2SV, session control and DWD changes"
+      console: Security > Authentication > Multi-party approval settings
+      control: CM.L2-3.4.3
+      source: "[CMMC-IG p51]. (verify) Policy API may list multi_party_approval as writable: automate if so"
+    api_controls:
+      setting: Third-party app access (API controls)
+      value: Don't allow users to access third-party apps; trust only reviewed apps
+      console: Security > Access and data control > API controls > Settings
+      control: AC.L1-3.1.20
+      source: "[CMMC-IG p37]"
+    context_aware_access:
+      setting: Context-Aware Access
+      value: Gmail and Drive for the CUI Enclave OU require a managed, encrypted device
+      console: Security > Access and data control > Context-Aware Access
+      control: IA.L1-3.5.2
+      source: "[CMMC-IG p62; p21 combine with DLP]. Also why chrome_policy binds: managed Chrome only"
+    chrome_enrollment:
+      setting: Chrome Browser Cloud Management enrollment
+      value: Every browser used for the enclave enrolled, so chrome_policies apply
+      console: Devices > Chrome > Managed browsers
+      control: CM.L2-3.4.2
+      source: "[CMMC-IG p150 \"Chrome Policies for Users or Browsers\"]"
+    drive_external_sharing:
+      setting: Drive sharing outside the organization
+      value: Off for the CUI Enclave OU
+      console: Apps > Google Workspace > Drive and Docs > Sharing settings
+      control: AC.L2-3.1.3
+      source: "[PoC scope] CUI stays inside the enclave. Policy API: drive_and_docs.external_sharing is read-only"
+    drive_for_desktop:
+      setting: Google Drive for desktop
+      value: Off for the CUI Enclave OU
+      console: Apps > Google Workspace > Drive and Docs > Google Drive for desktop
+      control: AC.L2-3.1.3
+      source: "[PoC scope] no CUI synced to endpoint disks. Policy API: not writable"
+    gmail_cui_footer:
+      setting: Gmail compliance footer
+      value: Append a CUI handling notice to outbound mail from the CUI Enclave OU
+      console: Apps > Google Workspace > Gmail > Compliance > Append footer
+      control: AC.L2-3.1.3
+      source: "[PoC scope] marking reminder. Gmail settings are read-only in the Policy API"
+    gmail_labels:
+      setting: Classification labels for Gmail
+      value: Labels turned on for Gmail; CUI label available to the CUI Enclave OU
+      console: (verify) Security > Access and data control > Data classification
+      control: AC.L2-3.1.3
+      source: "[CMMC-IG p21 \"Gmail DLP & automatic classification labels (beta)\"]"

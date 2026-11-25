@@ -16,6 +16,10 @@ check:
 apply:
     ansible-playbook playbooks/site.yml --diff
 
+# Render the manual-settings checklist to evidence/<tenant>-gui-checklist.md
+checklist:
+    ansible-playbook playbooks/site.yml --tags checklist
+
 # CISA ScubaGoggles assessment; writes a timestamped report folder under evidence/
 scuba *args:
     scubagoggles gws -o evidence/ {{ args }}

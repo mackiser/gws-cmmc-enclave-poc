@@ -1,0 +1,17 @@
+---
+# Renders the settings Google's APIs can't write as a Markdown checklist, from the same `cmmc`
+# variables as the automated roles. Uses preflight_check from the preflight role (tagged
+# `always`, so it also runs under `just checklist`).
+# `template` supports --check and --diff natively: `just check` shows what would change.
+
+- name: Make sure the evidence folder exists
+  ansible.builtin.file:
+    path: "{{ playbook_dir }}/../evidence"
+    state: directory
+    mode: "0755"
+
+- name: Render the GUI checklist
+  ansible.builtin.template:
+    src: checklist.md.j2
+    dest: "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}-gui-checklist.md"
+    mode: "0644"

@@ -2,9 +2,16 @@
 - name: Apply CMMC enclave baseline
   hosts: all
   gather_facts: false  # nothing to gather: the "host" is a tenant, not a machine
+  # Tags pick roles: `--tags checklist` runs only gui_checklist. `always` keeps preflight's
+  # checks in front of every run, whatever tags are chosen.
   roles:
-    - preflight
-    - chrome_policy
-    - labels
-    - dlp
-    # M4 gui_checklist
+    - role: preflight
+      tags: [always]
+    - role: chrome_policy
+      tags: [chrome]
+    - role: labels
+      tags: [labels]
+    - role: dlp
+      tags: [dlp]
+    - role: gui_checklist
+      tags: [checklist]

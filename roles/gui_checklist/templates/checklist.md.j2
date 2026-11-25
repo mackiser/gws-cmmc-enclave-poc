@@ -1,0 +1,35 @@
+# CMMC enclave: manual configuration checklist
+
+Tenant: **{{ client_name }}** ({{ client_domain }}), enclave OU `{{ client_ous.cui_enclave }}`
+
+Google's APIs can't write these settings today. Set each one in the Admin console, then tick
+it. Values come from the same baseline as the automated settings, with this tenant's approved
+overrides applied. Rendered by `just checklist`; don't edit by hand.
+
+## Manual settings
+
+{% for key, item in cmmc.gui_settings.items() %}
+- [ ] **{{ item.setting }}**{{ ' _(approved deviation, see below)_' if ('gui_settings/' ~ key) in preflight_check.overridden else '' }}
+  - Set: {{ item.value }}
+  - Where: {{ item.console }}
+  - Control: {{ item.control }}. Source: {{ item.source }}
+{% endfor %}
+
+## Applied automatically (`just apply`, no action needed)
+
+- Chrome policies on `{{ client_ous.cui_enclave }}`: {{ cmmc.chrome_policies.keys() | map('regex_replace', '^chrome\\.users\\.', '') | join(', ') }}
+- Drive classification label: **{{ cmmc.cui_label.title }}**, published
+- DLP rule: **{{ cmmc.dlp_rule.displayName }}**
+
+## Approved deviations
+
+{% set approved = baseline_exceptions | default([], true) | selectattr('setting', 'in', preflight_check.overridden) | list %}
+{% if approved %}
+| Setting | Control | Reason | Approved by | Expires |
+|---|---|---|---|---|
+{% for e in approved %}
+| `{{ e.setting }}` | {{ e.control }} | {{ e.reason }} | {{ e.approved_by }} | {{ e.expires }} |
+{% endfor %}
+{% else %}
+None: this tenant matches the baseline.
+{% endif %}

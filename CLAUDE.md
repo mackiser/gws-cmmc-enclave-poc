@@ -49,7 +49,11 @@ One repo, one tenant, six demo steps:
   - `inventory/host_vars/<tenant>/client.yml`: domain, customer ID, OUs, admin contacts
   - `inventory/host_vars/<tenant>/overrides.yml`: only the settings that differ from the baseline
   - `inventory/host_vars/<tenant>/exceptions.yml`: one entry per override with `setting`, `control` (e.g. AC.L2-3.1.3), `reason`, `approved_by`, `expires`
-- **`preflight` role runs first** and fails the play if any override lacks an exception entry or any exception has expired. This is a key pitch point because it turns deviations into SSP/POA&M-ready records.
+  - An exception's `setting` is the override path `<section>/<key>`, e.g. `chrome_policies/chrome.users.DownloadRestrictions` or `gui_settings/session_control`. It goes exactly two levels deep, because Chrome schema names contain dots.
+- **`preflight` role runs first** (tag `always`) and fails the play if any override lacks an exception entry or any exception has expired. This is a key pitch point because it turns deviations into SSP/POA&M-ready records.
+  - It also fails on override keys that aren't in the baseline (typos), malformed control IDs, and dates that aren't YYYY-MM-DD. Exceptions with no matching override only produce a warning.
+  - Logic lives in `roles/preflight/templates/exceptions.json.j2`. Its `preflight_check` fact is reused by `gui_checklist`, which writes approved deviations into the checklist.
+- **GUI-only settings** live in the baseline under `gui_settings`. `just checklist` renders them to `evidence/<tenant>-gui-checklist.md` with each setting's value, console path, control and source. The playbook tags (`chrome`, `labels`, `dlp`, `checklist`) select roles.
 - **Auth:** start with a GCP project and service account. Evaluate a delegated admin service account (DASA) versus domain-wide delegation. The Policy API needs **super admin** privileges *(verify whether a DASA can hold them)*. Document the credential's blast radius in the README: in production it's an MSP credential with access to every client's CUI enclave.
 
 ## Proposed layout
