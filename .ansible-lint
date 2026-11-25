@@ -1,0 +1,6 @@
+---
+# Strictest built-in profile: if the PoC passes this, "start of a real product" holds up
+profile: production
+exclude_paths:
+  - .venv/
+  - evidence/

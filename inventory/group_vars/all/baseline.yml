@@ -1,0 +1,7 @@
+---
+# CMMC Level 2 baseline for every tenant. Every setting cites its public source:
+#   [CMMC-IG]  Google Workspace CMMC Level 2 Implementation Guide (Feb 2025)
+#   [SCuBA]    CISA SCuBA Google Workspace baselines (policy ID, e.g. GWS.CHROME.x.y)
+# Tenants deviate only via host_vars/<tenant>/overrides.yml + a matching exceptions.yml entry.
+#
+# Settings land here milestone by milestone (M1 chrome_policy, M2 labels, M3 dlp).

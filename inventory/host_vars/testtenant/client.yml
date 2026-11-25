@@ -1,0 +1,8 @@
+---
+# Tenant identity. Not secret, but real values only from Mac's own test tenant.
+client_name: Test Tenant
+client_domain: ""          # TODO(M0): primary domain of the test tenant
+client_customer_id: ""     # TODO(M0): `gam info domain` -> Customer ID (e.g. C01abc23d)
+client_admin_contacts: []  # emails notified about drift / expiring exceptions
+client_ous:
+  cui_enclave: /CUI Enclave  # OU holding CUI users; baseline policies target this

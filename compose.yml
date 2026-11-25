@@ -1,0 +1,11 @@
+# Usage: docker compose run --rm ansible just <recipe>
+services:
+  ansible:
+    build: .
+    image: gws-cmmc-enclave:dev
+    volumes:
+      - .:/work
+    environment:
+      # Windows bind mounts are world-writable, so Ansible ignores ./ansible.cfg unless pinned
+      ANSIBLE_CONFIG: /work/ansible.cfg
+    # M1: mount GAM7 config read-only, e.g. ${USERPROFILE}/.gam:/root/.gam:ro

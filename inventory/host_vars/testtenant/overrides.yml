@@ -1,0 +1,4 @@
+---
+# Only settings that differ from group_vars/all/baseline.yml, same key paths.
+# Every key here needs an entry in exceptions.yml or preflight fails the play.
+baseline_overrides: {}

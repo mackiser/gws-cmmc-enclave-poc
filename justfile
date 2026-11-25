@@ -1,0 +1,21 @@
+# Run inside the container: docker compose run --rm ansible just <recipe>
+
+# List recipes
+default:
+    @just --list
+
+# ansible-lint (production profile) over the whole repo
+lint:
+    ansible-lint
+
+# Dry run: show what would change, change nothing
+check:
+    ansible-playbook playbooks/site.yml --check --diff
+
+# Apply the baseline to the tenant
+apply:
+    ansible-playbook playbooks/site.yml --diff
+
+# CISA ScubaGoggles assessment; writes a timestamped report folder under evidence/
+scuba *args:
+    scubagoggles gws -o evidence/ {{ args }}

@@ -1,0 +1,132 @@
+# CLAUDE.md: Google Workspace CMMC Enclave Automation (PoC)
+
+## What this project is
+
+A proof-of-concept Ansible repo that automates locking down a **Google Workspace enclave for CMMC Level 2** clients. Today an MSP configures each client tenant by hand in the Admin console. The PoC shows that most of that work can be driven from a version-controlled baseline with per-client variables, verified automatically, and checked for drift.
+
+The PoC backs a consulting pitch to a former employer, an MSP that builds these enclaves. It should be demo-able in **about 10 minutes** and should look like the start of a real product, not a toy.
+
+**Owner:** Mac. He is a security engineer (CCP, PenTest+, CySA+) and an **Ansible beginner**. He works daily with Ansible repos that use justfiles, linting and CI. When you introduce an Ansible pattern (roles, group_vars precedence, `changed_when`, check mode, vault), explain it briefly in one or two sentences. Don't over-explain security or CMMC concepts; he knows them better than most.
+
+## Hard constraints
+
+- **No client data from any employer, ever.** The baseline comes only from public sources: Google's *Workspace CMMC Level 2 Implementation Guide* (Feb 2025) and CISA's *SCuBA Google Workspace baselines*. Cite the source for each baseline setting in a comment.
+- **No secrets in git.** Service account keys, tokens and GAM `oauth2*.txt` files stay out of the repo. Use `ansible-vault` or environment variables, and add `.gitignore` entries on day one.
+- **Test tenant only.** Every run targets Mac's own Workspace test tenant.
+- Treat any setting name or API capability marked *(verify)* below as unconfirmed. Check it against the live API or `gam info/show` before writing code that depends on it.
+
+## PoC scope (build only this)
+
+One repo, one tenant, six demo steps:
+
+1. **Chrome lockdown** (Chrome Policy API): deny-all URL blocklist plus an allowlist for Gmail and Drive, ephemeral profiles, download restrictions, printing disabled.
+2. **CUI classification label** (Drive Labels API): create it, then publish it.
+3. **DLP rule** (Cloud Identity Policy API, `rule.dlp`): detect CUI content or markings, apply the CUI label, disable download/print/copy.
+4. **GUI checklist generator**: render a Markdown checklist of the settings the API can't write, from the same variables as the baseline.
+5. **Verification**: run CISA **ScubaGoggles** and save the JSON and HTML report to `evidence/`.
+6. **Drift demo**: change a setting by hand in the console, rerun audit and check mode, and show the drift detected and corrected.
+
+**Out of scope for the PoC** (describe as the roadmap in the README, don't build): collection packaging, Copier template, Renovate, multi-tenant CI, custom Python Ansible modules (unless GAM can't do something), external identity provider integration.
+
+## Architecture decisions already made
+
+- **Ansible orchestrates and GAM7 does the API calls** wherever GAM supports the operation. Ansible's job is variables, ordering, idempotency checks and reporting.
+- Where GAM7 doesn't support an operation (likely Policy API DLP create and Drive Labels admin create; *verify first*), use a **small Python script** in `scripts/` built on `google-api-python-client`, called from Ansible. Promote it to a custom module only if needed.
+- **Idempotency pattern:** read current state, compare it with the desired state, then write only if different. Set `changed_when` from the comparison. Every role must support `--check`.
+- **Variable layering:**
+  - `inventory/group_vars/all/baseline.yml`: the full CMMC baseline, with every setting and a source comment
+  - `inventory/host_vars/<tenant>/client.yml`: domain, customer ID, OUs, admin contacts
+  - `inventory/host_vars/<tenant>/overrides.yml`: only the settings that differ from the baseline
+  - `inventory/host_vars/<tenant>/exceptions.yml`: one entry per override with `setting`, `control` (e.g. AC.L2-3.1.3), `reason`, `approved_by`, `expires`
+- **`preflight` role runs first** and fails the play if any override lacks an exception entry or any exception has expired. This is a key pitch point because it turns deviations into SSP/POA&M-ready records.
+- **Auth:** start with a GCP project and service account. Evaluate a delegated admin service account (DASA) versus domain-wide delegation. The Policy API needs **super admin** privileges *(verify whether a DASA can hold them)*. Document the credential's blast radius in the README: in production it's an MSP credential with access to every client's CUI enclave.
+
+## Proposed layout
+
+```
+gws-cmmc-enclave-poc/
+├── CLAUDE.md
+├── README.md                  # pitch-facing: problem, demo, roadmap
+├── justfile                   # just lint | check | apply | audit | checklist | demo-drift
+├── ansible.cfg
+├── .gitignore
+├── inventory/                 # group_vars/host_vars MUST sit next to hosts.yml (or the playbook) or Ansible ignores them
+│   ├── hosts.yml              # testtenant: ansible_connection: local
+│   ├── group_vars/all/baseline.yml
+│   └── host_vars/testtenant/
+│       ├── client.yml
+│       ├── overrides.yml
+│       ├── exceptions.yml
+│       └── vault.yml          # ansible-vault encrypted (create when the first repo-held secret appears)
+├── playbooks/
+│   ├── site.yml               # preflight → chrome_policy → labels → dlp → gui_checklist
+│   └── audit.yml              # read-only: compare live vs baseline, run ScubaGoggles
+├── roles/
+│   ├── preflight/
+│   ├── chrome_policy/
+│   ├── labels/
+│   ├── dlp/
+│   ├── gui_checklist/         # templates/checklist.md.j2
+│   └── audit/
+├── scripts/                   # python helpers for APIs GAM doesn't cover
+└── evidence/                  # dated ScubaGoggles reports + drift reports (gitignored except samples)
+```
+
+## API capability map (what can and can't be automated)
+
+| Requirement | Mechanism | Automatable |
+|---|---|---|
+| URL lockdown, ephemeral browsing, download and print blocks | Chrome Policy API (`chrome.users.*` schemas) | Yes |
+| Drive download/print/copy disabled | DLP rule action (`rule.dlp` via Policy API) | Yes |
+| CUI label create and publish | Drive Labels API (create → publish) | Yes |
+| Auto-apply CUI label | DLP rule action | Yes |
+| Default label on new files, enabling labels for Gmail | Label manager settings | Likely GUI *(verify)* |
+| Email CUI banner/footer | Gmail compliance settings | No: Gmail settings are read-only in the Policy API |
+| Drive sharing and Drive for desktop | Drive settings | Mostly no. Only `general_access_default`, `drive_sdk` and `external_file_warning` are writable |
+| 2SV, password, session control, less secure apps | Security settings | No: read-only |
+
+Before building each role, check Google's "Policy API supported settings" page (the *Mutate supported* column) for current status. The list changes over time.
+
+## Known traps
+
+- **Order matters:** create label → publish label → create DLP rules that reference it. Once a label is used by DLP, default classification or Vault rules, it's **locked** in the label manager. Changing it later means updating the rules first.
+- **The allowlist must include Google's sign-in and static domains** (accounts.google.com, the gstatic and googleusercontent domains, etc.), not just mail and drive. Otherwise sign-in breaks. Build the list once, test it, and comment why each entry exists.
+- **Chrome policy only affects managed Chrome** (browsers enrolled in Chrome Browser Cloud Management, or ChromeOS). Note in the README that production needs Context-Aware Access requiring managed devices. Assigning access levels to apps is partly GUI.
+- **Find exact Chrome schema names** with `gam show chromeschemas filter <keyword>`; don't guess. `chrome.users.UrlBlocking` is confirmed. Confirm the names for ephemeral profiles, download restrictions and printing.
+- **DLP changes can take hours to apply,** and DLP rescans existing files. Use audit-only rules while testing.
+- **ScubaGoggles reports some settings as "can't be checked"** when no audit log event exists yet. Expect gaps on a brand-new tenant.
+
+## Milestones
+
+- **M0, setup:** test tenant (Enterprise tier for DLP, labels and Chrome management), GCP project, enabled APIs, service account, GAM7 installed and pointed at the tenant, ScubaGoggles installed. Run ScubaGoggles once to capture a **"before" report**. Scaffold the repo, justfile, ansible-lint and .gitignore.
+- **M1:** `chrome_policy` role, idempotent with check mode
+- **M2:** `labels` role (create + publish)
+- **M3:** `dlp` role (likely needs `scripts/` Python helper)
+- **M4:** `preflight` role (exceptions enforcement) + `gui_checklist` role
+- **M5:** `audit` playbook + ScubaGoggles integration + drift demo
+- **M6:** README written for the pitch audience: problem → 10-minute demo script → before/after ScubaGoggles results → production roadmap (collection, per-client repos via Copier, Renovate-driven baseline rollouts, shared CI templates, per-client credentials)
+
+Work one milestone at a time. At the end of each, run `just lint` and `just check` before moving on.
+
+## Production roadmap (README only, not PoC)
+
+The end state is three pieces: a versioned **Ansible collection** (roles plus baseline defaults), a **Copier template** that generates per-client repos, and **thin per-client repos** that hold only variables, exceptions and a pinned collection version. Renovate opens MRs to roll out baseline updates, shared CI templates run lint, check, apply and ScubaGoggles per tenant, and dated evidence is archived for assessments. The value is consistent, provable configuration management (CMMC CM.L2-3.4.1/3.4.2/3.4.3) across every client enclave, plus continuous drift detection.
+
+## Open questions to resolve early
+
+1. Does GAM7 support Policy API DLP rule create/patch and Drive Labels admin create/publish, or do these need `scripts/`?
+2. Can a DASA call the Policy API, or does it need a super admin user via domain-wide delegation?
+3. Which tenant edition and trial is available, and is Assured Controls Plus needed for any PoC step? (Probably not.)
+4. Exact Chrome schema names for ephemeral profiles, downloads and printing.
+
+## References
+
+- Google Workspace CMMC Level 2 Implementation Guide (Feb 2025): services.google.com/fh/files/misc/google_workspace_cmmc_implementation_guide_2025.pdf
+- Cloud Identity Policy API, supported settings: docs.cloud.google.com/identity/docs/concepts/supported-policy-api-settings
+- Policy API create/patch/delete: docs.cloud.google.com/identity/docs/how-to/create-patch-delete-policies
+- Chrome Policy API schemas: developers.google.com/chrome/policy/guides/policy-schemas
+- Drive Labels API: developers.google.com/drive/labels/guides/create-label
+- DLP disable download/print/copy: knowledge.workspace.google.com/admin/security/dlp-disable-download-print-copy
+- GAM7 wiki (Chrome policies, DASA): github.com/GAM-team/GAM/wiki
+- CISA ScubaGoggles: github.com/cisagov/ScubaGoggles
+- CISA SCuBA GWS baselines: cisa.gov/resources-tools/services/secure-cloud-business-applications-scuba-project

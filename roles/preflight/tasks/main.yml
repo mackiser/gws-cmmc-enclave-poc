@@ -1,0 +1,10 @@
+---
+# Runs first and stops the play before anything touches the tenant.
+# M4 adds: every override has an exception, no exception has expired.
+- name: Assert tenant identity is filled in
+  ansible.builtin.assert:
+    that:
+      - client_domain | length > 0
+      - client_customer_id is match('^C[0-9a-z]+$')
+    fail_msg: "Fill in inventory/host_vars/{{ inventory_hostname }}/client.yml"
+    quiet: true

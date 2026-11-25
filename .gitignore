@@ -1,0 +1,24 @@
+# --- Secrets: never commit ---
+# GAM7 credentials (normally live in ~/.gam, listed here in case GAMCFGDIR points into the repo)
+oauth2*.txt
+oauth2service.json
+client_secrets.json
+.gam/
+# Service account keys and any other credential JSON
+*credentials*.json
+*-sa-key*.json
+*.pem
+*.p12
+# ansible-vault password files
+.vault_pass*
+vault_pass*
+.env
+
+# --- Evidence: dated reports stay local; curated samples are committed ---
+evidence/*
+!evidence/samples/
+
+# --- Tooling ---
+.venv/
+__pycache__/
+*.retry

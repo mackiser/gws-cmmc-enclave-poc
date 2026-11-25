@@ -1,0 +1,18 @@
+# gws-cmmc-enclave-poc
+
+Version-controlled CMMC Level 2 baseline for a Google Workspace enclave, applied and verified with Ansible, GAM7 and CISA ScubaGoggles.
+
+Pitch write-up (problem, 10-minute demo, before/after results, roadmap) lands in M6.
+
+## Quick start
+
+Everything runs in a container (Ansible can't be a control node on native Windows). Only Docker is needed on the host.
+
+```sh
+docker compose build
+docker compose run --rm ansible just lint
+docker compose run --rm ansible just check   # dry run against the tenant
+docker compose run --rm ansible just scuba   # ScubaGoggles report -> evidence/
+```
+
+Tenant values go in `inventory/host_vars/<tenant>/`. Secrets never go in the repo (see `.gitignore`).

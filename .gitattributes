@@ -1,0 +1,2 @@
+# Repo is edited on Windows but runs on Linux/WSL: keep LF so just recipes and scripts don't break on \r
+* text=auto eol=lf
