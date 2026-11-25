@@ -4,6 +4,22 @@
 
 > **Status: proof of concept, running against a simulated tenant.** The automation is complete for the scope below and tested end to end. The Google API calls are written against GAM7's source and Google's published API schemas, but they haven't yet run against a live tenant. [What's verified vs simulated](#whats-verified-vs-simulated) lists exactly what still needs a real tenant.
 
+## Explain it like I'm five
+
+Every client gets a **locked room** for their secret papers, the CUI. Right now, a person sets up each room by hand from memory: which doors lock, who gets a key, and whether papers can be photocopied. No two rooms come out quite the same. Nobody notices when someone props a door open later.
+
+This project turns the room setup into a **written recipe**:
+
+1. **One recipe for every room.** Each step says which rulebook it comes from.
+2. **A robot follows the recipe.** It checks each room, fixes only what's wrong, and leaves everything else alone. Run it again and it does nothing, because nothing is wrong.
+3. **Changing the recipe needs a signed permission slip.** It must say why, which rule it bends, who approved it and when it expires. Without the slip, the robot refuses to run.
+4. **Some steps the robot can't reach.** Google doesn't let software change everything. Those steps go on a printed to-do list, so a person does them the same way every time.
+5. **The robot does a daily walk-through.** If someone propped a door open, it writes a dated note saying what changed and what it should be, and the robot can close it again.
+
+When the assessor asks "prove this room is set up right and stayed that way," you hand them the recipe, the permission slips and the dated walk-through notes. You don't hunt for screenshots.
+
+**One sentence:** Every client's CUI enclave is built from the same version-controlled standard, and any deviation is pre-approved and on record. Drift gets caught and fixed automatically, and the evidence for the assessor is generated as a by-product.
+
 ## The problem
 
 An MSP building CMMC enclaves on Google Workspace configures each client tenant by hand in the Admin console. That means:
