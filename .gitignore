@@ -13,6 +13,7 @@ client_secrets.json
 .vault_pass*
 vault_pass*
 .env
+CLAUDE.md
 
 # --- Evidence: dated reports stay local; curated samples are committed ---
 evidence/*
